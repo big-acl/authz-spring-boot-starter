@@ -1,0 +1,8 @@
+# OPA Profile Configuration
+authz:
+  pdp:
+    type: opa
+    opa:
+      url: http://localhost:8181
+      policy-path: /v1/data/authz/allow
+      timeout: 5s

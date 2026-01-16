@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: authz-sample-app
+
+server:
+  port: 8080
+
+# AuthZ PEP Configuration - Default to OPA
+authz:
+  enabled: true
+  fail-closed: true
+  cache:
+    enabled: true
+    ttl: 5m
+    max-size: 10000
+  subject:
+    default-type: user
+  pdp:
+    type: opa
+
+# Logging
+logging:
+  level:
+    com.bigacl.authz: DEBUG
+    org.springframework.security: INFO
+
+# Actuator
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics

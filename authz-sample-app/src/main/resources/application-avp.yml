@@ -1,0 +1,7 @@
+# Amazon Verified Permissions Profile Configuration
+authz:
+  pdp:
+    type: avp
+    avp:
+      policy-store-id: ${AVP_POLICY_STORE_ID}
+      region: ${AWS_REGION:us-east-1}
