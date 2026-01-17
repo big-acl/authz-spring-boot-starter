@@ -41,17 +41,6 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
 
-    services:
-      opa:
-        image: openpolicyagent/opa:latest
-        ports:
-          - 8181:8181
-        options: >-
-          --health-cmd="wget -q --spider http://localhost:8181/health"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -63,6 +52,20 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
+      - name: Start OPA server
+        run: |
+          docker run -d --name opa -p 8181:8181 openpolicyagent/opa:latest run --server --addr :8181
+          sleep 5
+          # Wait for OPA to be ready
+          for i in {1..30}; do
+            if curl -s http://localhost:8181/health > /dev/null; then
+              echo "OPA is ready"
+              break
+            fi
+            echo "Waiting for OPA..."
+            sleep 1
+          done
+
       - name: Load OPA policies
         run: |
           curl -X PUT http://localhost:8181/v1/policies/authz \
@@ -73,6 +76,10 @@ jobs:
         run: mvn -B verify -Pintegration-tests
         env:
           AUTHZ_PDP_OPA_URL: http://localhost:8181
+
+      - name: Stop OPA
+        if: always()
+        run: docker stop opa || true
 
   security-scan:
     runs-on: ubuntu-latest
