@@ -12,6 +12,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -38,26 +39,12 @@ public class AuthzAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public SubjectResolver subjectResolver(AuthzProperties properties) {
-        logger.info("Creating default SubjectResolver with type: {}", properties.getSubject().getDefaultType());
-        return new DefaultSubjectResolver(properties.getSubject().getDefaultType());
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
-    public AuthzContextProvider authzContextProvider() {
-        logger.info("Creating default AuthzContextProvider");
-        return new DefaultAuthzContextProvider();
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
     @ConditionalOnBean(PolicyDecisionPoint.class)
     public PermissionEvaluator authzPermissionEvaluator(
             PolicyDecisionPoint pdp,
             SubjectResolver subjectResolver,
             ObjectProvider<ResourceConverter> resourceConverters,
-            AuthzContextProvider contextProvider,
+            ObjectProvider<AuthzContextProvider> contextProvider,
             ObjectProvider<AuthzCacheProvider> cacheProvider,
             AuthzProperties properties) {
 
@@ -74,7 +61,7 @@ public class AuthzAutoConfiguration {
                 pdp,
                 subjectResolver,
                 converters,
-                contextProvider,
+                contextProvider.getIfAvailable(),
                 cacheProvider.getIfAvailable(),
                 properties
         );
@@ -88,6 +75,58 @@ public class AuthzAutoConfiguration {
         handler.setPermissionEvaluator(permissionEvaluator);
         logger.info("Configured MethodSecurityExpressionHandler with AuthZ PermissionEvaluator");
         return handler;
+    }
+
+    /**
+     * Subject resolution backed by JWT claims, when the OAuth2 resource server is available.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = {
+            "org.springframework.security.oauth2.jwt.Jwt",
+            "org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken"
+    })
+    static class JwtSubjectResolverConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean
+        public SubjectResolver subjectResolver(AuthzProperties properties) {
+            logger.info("Creating JWT-aware SubjectResolver with type: {}", properties.getSubject().getDefaultType());
+            return new JwtSubjectResolver(properties.getSubject().getDefaultType());
+        }
+    }
+
+    /**
+     * Subject resolution without OAuth2 on the classpath.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnMissingClass("org.springframework.security.oauth2.jwt.Jwt")
+    static class DefaultSubjectResolverConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean
+        public SubjectResolver subjectResolver(AuthzProperties properties) {
+            logger.info("Creating default SubjectResolver with type: {}", properties.getSubject().getDefaultType());
+            return new DefaultSubjectResolver(properties.getSubject().getDefaultType());
+        }
+    }
+
+    /**
+     * HTTP request context, only available in a Servlet application.
+     * Without it the evaluator falls back to an empty {@code AuthzContext}.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = {
+            "jakarta.servlet.http.HttpServletRequest",
+            "org.springframework.web.context.request.RequestContextHolder"
+    })
+    static class ServletContextProviderConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean
+        public AuthzContextProvider authzContextProvider() {
+            logger.info("Creating default AuthzContextProvider");
+            return new DefaultAuthzContextProvider();
+        }
     }
 
     /**
