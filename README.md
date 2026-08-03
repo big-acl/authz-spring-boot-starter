@@ -3,7 +3,7 @@
 [![Maven Central](https://img.shields.io/maven-central/v/com.bigacl/authz-spring-boot-starter.svg)](https://search.maven.org/artifact/com.bigacl/authz-spring-boot-starter)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Java](https://img.shields.io/badge/Java-17%2B-blue)](https://openjdk.java.net/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.x-green)](https://spring.io/projects/spring-boot)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.x-green)](https://spring.io/projects/spring-boot)
 
 A **Policy Enforcement Point (PEP)** library for Spring Boot applications that provides fine-grained access control through Spring Security's method security (`@PreAuthorize`, `@PostAuthorize`).
 
@@ -464,8 +464,8 @@ mvn test
 ## Requirements
 
 - Java 17 or higher
-- Spring Boot 3.x
-- Spring Security 6.x
+- Spring Boot 4.1.x
+- Spring Security 7.x
 
 ## Contributing
 

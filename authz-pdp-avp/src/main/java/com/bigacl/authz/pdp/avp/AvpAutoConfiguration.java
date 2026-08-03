@@ -1,5 +1,6 @@
 package com.bigacl.authz.pdp.avp;
 
+import com.bigacl.authz.autoconfigure.AuthzAutoConfiguration;
 import com.bigacl.authz.autoconfigure.AuthzProperties;
 import com.bigacl.authz.core.pdp.PolicyDecisionPoint;
 import org.slf4j.Logger;
@@ -14,8 +15,12 @@ import software.amazon.awssdk.services.verifiedpermissions.VerifiedPermissionsCl
 
 /**
  * Auto-configuration for Amazon Verified Permissions PDP connector.
+ * <p>
+ * Runs before {@link AuthzAutoConfiguration} so that the {@link PolicyDecisionPoint} bean
+ * is registered by the time its {@code @ConditionalOnBean(PolicyDecisionPoint.class)}
+ * conditions are evaluated.
  */
-@AutoConfiguration
+@AutoConfiguration(before = AuthzAutoConfiguration.class)
 @ConditionalOnClass({VerifiedPermissionsClient.class})
 @ConditionalOnProperty(prefix = "authz.pdp", name = "type", havingValue = "avp")
 @EnableConfigurationProperties(AuthzProperties.class)
