@@ -49,14 +49,14 @@ In the context of authorization architectures, a **Policy Enforcement Point (PEP
 <dependency>
     <groupId>com.bigacl</groupId>
     <artifactId>authz-spring-boot-starter</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
 </dependency>
 
 <!-- Choose your PDP connector -->
 <dependency>
     <groupId>com.bigacl</groupId>
     <artifactId>authz-pdp-opa</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
 </dependency>
 ```
 
