@@ -114,9 +114,15 @@ public class AuthzPermissionEvaluator implements PermissionEvaluator {
         if (cacheProvider != null) {
             Optional<AuthzResponse> cached = cacheProvider.get(request);
             if (cached.isPresent()) {
-                logger.debug("Cache hit for request: subject={}, resource={}, action={}",
-                        request.subject().id(), request.resource().id(), request.action().name());
-                return cached.get().decision();
+                boolean decision = cached.get().decision();
+                if (decision) {
+                    logger.debug("Cache hit for request: subject={}, resource={}, action={}",
+                            request.subject().id(), request.resource().id(), request.action().name());
+                } else {
+                    logger.warn("Authorization decision: DENY (cached) for subject={}, resource={}, action={}",
+                            request.subject().id(), request.resource().id(), request.action().name());
+                }
+                return decision;
             }
         }
 
@@ -133,9 +139,13 @@ public class AuthzPermissionEvaluator implements PermissionEvaluator {
             cacheProvider.put(request, response);
         }
 
-        logger.debug("Authorization decision: {} for subject={}, resource={}, action={}",
-                response.decision() ? "PERMIT" : "DENY",
-                request.subject().id(), request.resource().id(), request.action().name());
+        if (response.decision()) {
+            logger.debug("Authorization decision: PERMIT for subject={}, resource={}, action={}",
+                    request.subject().id(), request.resource().id(), request.action().name());
+        } else {
+            logger.warn("Authorization decision: DENY for subject={}, resource={}, action={}",
+                    request.subject().id(), request.resource().id(), request.action().name());
+        }
 
         return response.decision();
     }
