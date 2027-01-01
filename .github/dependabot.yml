@@ -1,0 +1,35 @@
+version: 2
+
+updates:
+  # Maven dependencies and plugins, all modules (the parent POM manages the versions)
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: deps
+    groups:
+      # One pull request for all patch updates
+      patch-updates:
+        update-types:
+          - patch
+    ignore:
+      # Major upgrades (Spring Boot, AWS SDK, ...) are planned, not automated
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
+
+  # Actions used by the CI and release workflows
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns:
+          - "*"
