@@ -1,5 +1,6 @@
 package com.bigacl.authz.test.context;
 
+import com.bigacl.authz.test.Strictness;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
@@ -28,9 +29,19 @@ class ContextCachingTests {
     static class NotOptedIn {
     }
 
+    @SpringBootTest
+    @AutoConfigureMockAuthz(strictness = Strictness.LENIENT)
+    static class OptedInLenient {
+    }
+
     @Test
     void testClassesThatOptInOnTheSameConfigurationShareOneContext() {
         assertThat(contextOf(FirstOptedIn.class)).isSameAs(contextOf(SecondOptedIn.class));
+    }
+
+    @Test
+    void strictnessDoesNotSeparateContexts() {
+        assertThat(contextOf(OptedInLenient.class)).isSameAs(contextOf(FirstOptedIn.class));
     }
 
     @Test

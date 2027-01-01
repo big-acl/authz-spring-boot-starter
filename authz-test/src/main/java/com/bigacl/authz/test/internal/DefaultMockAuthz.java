@@ -4,6 +4,7 @@ import com.bigacl.authz.core.model.AuthzRequest;
 import com.bigacl.authz.test.MockAuthz;
 import com.bigacl.authz.test.MockAuthzAssertionError;
 import com.bigacl.authz.test.RecordedEvaluation;
+import com.bigacl.authz.test.Strictness;
 import com.bigacl.authz.test.StubSpec;
 import com.bigacl.authz.test.Stubbing;
 import com.bigacl.authz.test.VerifySpec;
@@ -39,6 +40,12 @@ public final class DefaultMockAuthz implements MockAuthz {
     @Override
     public Stubbing denyAll() {
         return when().thenDeny();
+    }
+
+    @Override
+    public MockAuthz lenient() {
+        holder.requireState("lenient()").setStrictness(Strictness.LENIENT);
+        return this;
     }
 
     @Override

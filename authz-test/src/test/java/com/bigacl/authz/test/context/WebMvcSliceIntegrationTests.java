@@ -7,9 +7,6 @@ import com.bigacl.authz.test.MockPolicyDecisionPoint;
 import com.bigacl.authz.test.context.app.FixtureDocumentController;
 import com.bigacl.authz.test.context.app.FixtureDocumentService;
 import com.bigacl.authz.test.context.app.FixtureSecurityConfiguration;
-import com.bigacl.authz.test.internal.MockAuthzStateHolder;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -43,20 +40,6 @@ class WebMvcSliceIntegrationTests {
     @Autowired
     MockAuthz authz;
 
-    @Autowired
-    MockAuthzStateHolder holder;
-
-    // Done by hand until the test lifecycle of the module takes care of it
-    @BeforeEach
-    void beginTest() {
-        holder.begin();
-    }
-
-    @AfterEach
-    void endTest() {
-        holder.end();
-    }
-
     @Test
     void theRealPermissionEvaluatorIsWiredToTheMock() {
         assertThat(context.getBean(PermissionEvaluator.class)).isInstanceOf(AuthzPermissionEvaluator.class);
@@ -87,7 +70,7 @@ class WebMvcSliceIntegrationTests {
 
     @Test
     void anUnauthenticatedRequestNeverReachesThePdp() throws Exception {
-        authz.permitAll();
+        authz.permitAll().lenient();
 
         mvc.perform(get("/documents/42")).andExpect(status().isUnauthorized());
 

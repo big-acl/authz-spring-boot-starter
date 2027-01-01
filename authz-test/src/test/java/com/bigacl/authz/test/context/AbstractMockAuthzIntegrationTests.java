@@ -6,9 +6,6 @@ import com.bigacl.authz.core.pdp.PolicyDecisionPoint;
 import com.bigacl.authz.test.MockAuthz;
 import com.bigacl.authz.test.MockPolicyDecisionPoint;
 import com.bigacl.authz.test.context.app.FixtureDocumentService;
-import com.bigacl.authz.test.internal.MockAuthzStateHolder;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
@@ -37,20 +34,6 @@ abstract class AbstractMockAuthzIntegrationTests {
 
     @Autowired
     FixtureDocumentService documentService;
-
-    @Autowired
-    MockAuthzStateHolder holder;
-
-    // Done by hand until the test lifecycle of the module takes care of it
-    @BeforeEach
-    void beginTest() {
-        holder.begin();
-    }
-
-    @AfterEach
-    void endTest() {
-        holder.end();
-    }
 
     @Test
     void theMockIsTheOnlyPolicyDecisionPoint() {
