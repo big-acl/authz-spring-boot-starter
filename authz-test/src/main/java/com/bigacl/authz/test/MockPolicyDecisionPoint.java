@@ -5,10 +5,9 @@ import com.bigacl.authz.core.model.AuthzResponse;
 import com.bigacl.authz.core.pdp.PolicyDecisionPoint;
 import com.bigacl.authz.core.pdp.PolicyEvaluationException;
 import com.bigacl.authz.test.internal.Answer;
-import com.bigacl.authz.test.internal.MockAuthzState;
+import com.bigacl.authz.test.internal.MockAuthzStateHolder;
 
 import java.util.Objects;
-import java.util.function.Supplier;
 
 /**
  * A {@link PolicyDecisionPoint} that answers from the rules declared by the current test
@@ -28,26 +27,27 @@ public final class MockPolicyDecisionPoint implements PolicyDecisionPoint {
      */
     public static final String TYPE = Answer.PDP_TYPE;
 
-    private final Supplier<MockAuthzState> currentState;
+    private final MockAuthzStateHolder holder;
 
     /**
      * For the test infrastructure of this module: applications do not create this class
      * themselves.
      *
-     * @param currentState gives the state of the test on behalf of which a request is evaluated
+     * @param holder attributes each request to the test on behalf of which it is evaluated
      */
-    public MockPolicyDecisionPoint(Supplier<MockAuthzState> currentState) {
-        this.currentState = Objects.requireNonNull(currentState, "currentState must not be null");
+    public MockPolicyDecisionPoint(MockAuthzStateHolder holder) {
+        this.holder = Objects.requireNonNull(holder, "holder must not be null");
     }
 
     /**
-     * Answers with the most recently declared rule that matches the request.
+     * Answers with the most recently declared rule that matches the request. A request that
+     * cannot be attributed to a running test is denied.
      *
      * @throws PolicyEvaluationException when the matching rule simulates a technical failure
      */
     @Override
     public AuthzResponse evaluate(AuthzRequest request) {
-        return currentState.get().evaluate(request);
+        return holder.evaluate(request);
     }
 
     @Override

@@ -10,25 +10,24 @@ import com.bigacl.authz.test.VerifySpec;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Supplier;
 
 /**
  * {@link MockAuthz} over the state of the current test.
  */
 public final class DefaultMockAuthz implements MockAuthz {
 
-    private final Supplier<MockAuthzState> currentState;
+    private final MockAuthzStateHolder holder;
 
     /**
-     * @param currentState gives the state of the test on behalf of which the call is made
+     * @param holder attributes each call to the test on behalf of which it is made
      */
-    public DefaultMockAuthz(Supplier<MockAuthzState> currentState) {
-        this.currentState = Objects.requireNonNull(currentState, "currentState must not be null");
+    public DefaultMockAuthz(MockAuthzStateHolder holder) {
+        this.holder = Objects.requireNonNull(holder, "holder must not be null");
     }
 
     @Override
     public StubSpec when() {
-        MockAuthzState state = currentState.get();
+        MockAuthzState state = holder.requireState("when()");
         return new DefaultStubSpec(state, state.openChain("when()", DeclarationSite.ofCaller()));
     }
 
@@ -44,23 +43,23 @@ public final class DefaultMockAuthz implements MockAuthz {
 
     @Override
     public List<AuthzRequest> requests() {
-        return currentState.get().evaluations().stream().map(RecordedEvaluation::request).toList();
+        return holder.requireState("requests()").evaluations().stream().map(RecordedEvaluation::request).toList();
     }
 
     @Override
     public List<RecordedEvaluation> evaluations() {
-        return currentState.get().evaluations();
+        return holder.requireState("evaluations()").evaluations();
     }
 
     @Override
     public VerifySpec verify() {
-        MockAuthzState state = currentState.get();
+        MockAuthzState state = holder.requireState("verify()");
         return new DefaultVerifySpec(state, state.openChain("verify()", DeclarationSite.ofCaller()));
     }
 
     @Override
     public void verifyNoInteractions() {
-        List<RecordedEvaluation> evaluations = currentState.get().evaluations();
+        List<RecordedEvaluation> evaluations = holder.requireState("verifyNoInteractions()").evaluations();
         if (!evaluations.isEmpty()) {
             throw new MockAuthzAssertionError("authz-test: expected no authorization request, but the PDP received "
                     + evaluations.size() + ".\n\n" + Diagnostics.recorded(evaluations));
@@ -69,7 +68,7 @@ public final class DefaultMockAuthz implements MockAuthz {
 
     @Override
     public void verifyNoMoreInteractions() {
-        MockAuthzState state = currentState.get();
+        MockAuthzState state = holder.requireState("verifyNoMoreInteractions()");
         List<RecordedEvaluation> unverified = state.unverifiedEvaluations();
         if (!unverified.isEmpty()) {
             throw new MockAuthzAssertionError("authz-test: " + Diagnostics.evaluations(unverified.size())
