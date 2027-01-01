@@ -8,13 +8,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * One simulated decision: the requests it applies to and what it answers.
  * <p>
- * Immutable apart from its hit counter, which is safe for concurrent use.
+ * Immutable apart from its hit counter and its lenient flag, both safe for concurrent use.
  */
 public final class Rule {
 
     private final RequestCriteria criteria;
     private final Answer answer;
-    private final boolean lenient;
+    private volatile boolean lenient;
     private final RuleOrigin origin;
     private final String declarationSite;
     private final AtomicInteger hits = new AtomicInteger();
@@ -60,6 +60,10 @@ public final class Rule {
      */
     public int hits() {
         return hits.get();
+    }
+
+    void markLenient() {
+        this.lenient = true;
     }
 
     void recordHit() {

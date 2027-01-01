@@ -32,11 +32,43 @@ public final class MockAuthzState {
 
     private final List<RecordedEvaluation> evaluations = new ArrayList<>();
 
+    private final List<OpenChain> openChains = new CopyOnWriteArrayList<>();
+
     /**
      * Adds a rule. It takes precedence over the rules declared before it.
      */
     public void addRule(Rule rule) {
         rules.add(Objects.requireNonNull(rule, "rule must not be null"));
+    }
+
+    /**
+     * Registers a fluent chain that has been started. It stays listed by
+     * {@link #unfinishedChains()} until {@link #closeChain(OpenChain)} is called.
+     *
+     * @param kind            the call that opens the chain, for example {@code when()}
+     * @param declarationSite where the chain is opened
+     */
+    public OpenChain openChain(String kind, String declarationSite) {
+        OpenChain chain = new OpenChain(kind, declarationSite);
+        openChains.add(chain);
+        return chain;
+    }
+
+    /**
+     * Marks a chain as completed by its terminal call. Has no effect if it already is.
+     */
+    public void closeChain(OpenChain chain) {
+        // List.remove would use equals: identity is what matters here
+        openChains.removeIf(open -> open == chain);
+    }
+
+    /**
+     * The chains that were started and never completed, in opening order. A chain without
+     * terminal call has no effect, which is almost certainly a mistake in the test.
+     * Immutable snapshot.
+     */
+    public List<OpenChain> unfinishedChains() {
+        return List.copyOf(openChains);
     }
 
     /**
