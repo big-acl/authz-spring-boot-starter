@@ -1,4 +1,4 @@
-package com.bigacl.authz.test.spike.app;
+package com.bigacl.authz.test.context.app;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

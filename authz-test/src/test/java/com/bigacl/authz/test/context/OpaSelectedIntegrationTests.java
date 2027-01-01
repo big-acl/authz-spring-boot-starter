@@ -1,4 +1,4 @@
-package com.bigacl.authz.test.spike;
+package com.bigacl.authz.test.context;
 
 import org.springframework.boot.test.context.SpringBootTest;
 
@@ -6,6 +6,6 @@ import org.springframework.boot.test.context.SpringBootTest;
  * The application selects OPA, with an unreachable URL.
  */
 @SpringBootTest(properties = {"authz.pdp.type=opa", "authz.pdp.opa.url=http://localhost:1"})
-@SpikeMockAuthz
-class OpaSelectedIntegrationTests extends AbstractStubPdpIntegrationTests {
+@AutoConfigureMockAuthz
+class OpaSelectedIntegrationTests extends AbstractMockAuthzIntegrationTests {
 }
