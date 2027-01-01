@@ -58,7 +58,7 @@
         <aws-sdk.version>2.61.10</aws-sdk.version>
 
         <!-- Cache (aligned with the Spring Boot BOM) -->
-        <caffeine.version>3.2.4</caffeine.version>
+        <caffeine.version>3.3.1</caffeine.version>
 
         <!-- Testing: OkHttp is no longer managed by the Spring Boot BOM since 4.0 -->
         <okhttp.version>5.5.1</okhttp.version>
