@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.bigacl</groupId>
         <artifactId>authz-spring-boot-parent</artifactId>
-        <version>0.3.0-SNAPSHOT</version>
+        <version>0.4.0-SNAPSHOT</version>
     </parent>
 
     <artifactId>authz-pdp-opa</artifactId>
