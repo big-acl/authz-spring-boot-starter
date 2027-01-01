@@ -6,7 +6,7 @@
 
     <groupId>com.bigacl</groupId>
     <artifactId>authz-spring-boot-parent</artifactId>
-    <version>0.3.0-SNAPSHOT</version>
+    <version>0.4.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>AuthZ Spring Boot Parent</name>
