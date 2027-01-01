@@ -48,10 +48,21 @@ class StrictModeTests {
     void aRequestMatchingNoRuleFailsTheTestEvenWhenItExpectsADenial() {
         assertThat(TestRun.of(UnmatchedRequest.class).singleFailure())
                 .isInstanceOf(MockAuthzAssertionError.class)
-                .hasMessage("""
-                        authz-test: 1 authorization request matched no rule and was denied:
-                          #1  subject=user/alice, action=read, resource=Document/42 → DENY (no matching rule)
-                        Declare a rule for it, or switch the test to lenient mode with authz.lenient().""");
+                .hasMessageStartingWith("""
+                        authz-test: 1 authorization request matched no rule.
+
+                          #1  subject  = user/alice  {""")
+                .hasMessageContaining("""
+                              action   = read
+                              resource = Document/42
+                        """)
+                .hasMessageEndingWith("""
+
+                        No rule is active in this test.
+
+                        The request was DENIED. Add a rule for it, e.g.
+                          authz.when().action("read").resource("Document", "42").thenPermit();
+                        or switch this test to lenient mode with authz.lenient().""");
     }
 
     @SpringBootTest(properties = "authz.fail-closed=false")
@@ -90,11 +101,12 @@ class StrictModeTests {
         assertThat(TestRun.of(UnusedRule.class).singleFailure())
                 .isInstanceOf(MockAuthzAssertionError.class)
                 .hasMessageStartingWith("""
-                        authz-test: 1 rule was never matched:
-                          action=write → PERMIT
-                              at StrictModeTests$UnusedRule.neverCalled(StrictModeTests.java:""")
-                .hasMessageEndingWith("""
-                        Check that the secured call goes through Spring method security, or mark the rule with .lenient().""");
+                        authz-test: 1 rule was never matched.
+
+                          [1] fluent  action=write → PERMIT  (hits: 0)
+                                      at StrictModeTests$UnusedRule.neverCalled(StrictModeTests.java:""")
+                .hasMessageContaining("No authorization request was evaluated during this test.")
+                .hasMessageEndingWith("If the rule is an intentional default, declare it at class level or mark it lenient.");
     }
 
     static class UnusedLenientRule extends Fixture {
@@ -134,7 +146,8 @@ class StrictModeTests {
         assertThat(TestRun.of(MethodSecurityNotEnabled.class).singleFailure())
                 .isInstanceOf(MockAuthzAssertionError.class)
                 .hasMessageContaining("1 rule was never matched")
-                .hasMessageContaining("action=read, resource=Document/42 → PERMIT");
+                .hasMessageContaining("action=read, resource=Document/42 → PERMIT")
+                .hasMessageContaining("method security is not enabled in this test context");
     }
 
     // --- unfinished chains
@@ -160,9 +173,11 @@ class StrictModeTests {
         assertThat(TestRun.of(UnfinishedWhen.class).singleFailure())
                 .isInstanceOf(MockAuthzAssertionError.class)
                 .hasMessageMatching("""
-                        authz-test: 1 call chain has no terminal call and did nothing:
+                        authz-test: 1 call chain has no terminal call and did nothing\\.
+
                           when\\(\\) at StrictModeTests\\$UnfinishedWhen\\.forgotten\\(StrictModeTests\\.java:\\d+\\)
-                        End a when\\(\\) chain with .*""");
+
+                        A when\\(\\) chain must end with .*""");
     }
 
     @Test
@@ -258,9 +273,9 @@ class StrictModeTests {
     void severalFindingsAreReportedInOneError() {
         assertThat(TestRun.of(SeveralFindings.class).singleFailure())
                 .isInstanceOf(MockAuthzAssertionError.class)
-                .hasMessageStartingWith("authz-test: this test has several problems.\n\n1 authorization request matched no rule")
-                .hasMessageContaining("\n\n1 rule was never matched:")
-                .hasMessageContaining("\n\n1 call chain has no terminal call");
+                .hasMessageStartingWith("authz-test: 3 checks failed at the end of this test.\n\n1) 1 authorization request matched no rule.")
+                .hasMessageContaining("\n\n2) 1 rule was never matched.")
+                .hasMessageContaining("\n\n3) 1 call chain has no terminal call");
     }
 
     static class FailingBody extends Fixture {

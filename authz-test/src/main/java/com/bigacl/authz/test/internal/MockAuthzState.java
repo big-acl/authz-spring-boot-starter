@@ -5,6 +5,8 @@ import com.bigacl.authz.core.model.AuthzResponse;
 import com.bigacl.authz.test.RecordedEvaluation;
 import com.bigacl.authz.test.RecordedEvaluation.Outcome;
 import com.bigacl.authz.test.Strictness;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -26,11 +28,18 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class MockAuthzState {
 
     /**
+     * The logger of the module for what happens during a test.
+     */
+    public static final String LOGGER_NAME = "com.bigacl.authz.test";
+
+    /**
      * Key set to {@code true} in the context of the response to a request that matched no rule.
      */
     public static final String UNMATCHED_MARKER = "authz_test_unmatched";
 
     static final String UNMATCHED_REASON = "authz-test: no rule matches this request";
+
+    private static final Logger logger = LoggerFactory.getLogger(LOGGER_NAME);
 
     private final List<Rule> rules = new CopyOnWriteArrayList<>();
 
@@ -186,9 +195,15 @@ public final class MockAuthzState {
         String ruleDescription = rule != null ? rule.describe() : null;
         String threadName = Thread.currentThread().getName();
         // One lock for numbering and appending, so that the sequence is the position in the list
+        RecordedEvaluation evaluation;
         synchronized (evaluations) {
-            evaluations.add(new RecordedEvaluation(evaluations.size() + 1, request, outcome, response, error,
-                    ruleDescription, threadName));
+            evaluation = new RecordedEvaluation(evaluations.size() + 1, request, outcome, response, error,
+                    ruleDescription, threadName);
+            evaluations.add(evaluation);
+        }
+        if (logger.isDebugEnabled()) {
+            logger.debug("{}{}", Diagnostics.describe(evaluation),
+                    ruleDescription != null ? "  [rule: " + ruleDescription + "]" : "");
         }
     }
 
