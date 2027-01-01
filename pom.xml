@@ -42,6 +42,7 @@
         <module>authz-pdp-opa</module>
         <module>authz-pdp-avp</module>
         <module>authz-pdp-authzen</module>
+        <module>authz-test</module>
         <module>authz-sample-app</module>
     </modules>
 
@@ -122,6 +123,11 @@
             <dependency>
                 <groupId>com.bigacl</groupId>
                 <artifactId>authz-spring-boot-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.bigacl</groupId>
+                <artifactId>authz-test</artifactId>
                 <version>${project.version}</version>
             </dependency>
 
