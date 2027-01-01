@@ -4,10 +4,12 @@ import com.bigacl.authz.test.MockAuthzAssertionError;
 import com.bigacl.authz.test.internal.EndOfTestChecks;
 import com.bigacl.authz.test.internal.MockAuthzState;
 import com.bigacl.authz.test.internal.MockAuthzStateHolder;
+import com.bigacl.authz.test.internal.Rule;
 import org.springframework.test.context.TestContext;
 import org.springframework.test.context.TestContextAnnotationUtils;
 import org.springframework.test.context.support.AbstractTestExecutionListener;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -28,7 +30,8 @@ final class MockAuthzTestExecutionListener extends AbstractTestExecutionListener
     }
 
     /**
-     * Runs before {@code @BeforeEach} methods, so that rules can be declared there.
+     * Runs before {@code @BeforeEach} methods, so that rules can be declared there, and so
+     * that those declared with {@code @WithMockPermission} are already in place.
      */
     @Override
     public void beforeTestMethod(TestContext testContext) {
@@ -37,10 +40,18 @@ final class MockAuthzTestExecutionListener extends AbstractTestExecutionListener
         AutoConfigureMockAuthz annotation = TestContextAnnotationUtils.findMergedAnnotation(
                 testContext.getTestClass(), AutoConfigureMockAuthz.class);
         if (annotation == null) {
+            if (WithMockPermissionRules.isDeclaredFor(testContext.getTestClass(), testContext.getTestMethod())) {
+                throw new IllegalStateException("authz-test: @WithMockPermission has no effect unless the test class"
+                        + " is annotated with @AutoConfigureMockAuthz. Add it to "
+                        + testContext.getTestClass().getName() + ".");
+            }
             return;
         }
+        // Built first: an annotation that is not usable fails the test before it starts
+        List<Rule> annotationRules = WithMockPermissionRules.of(testContext.getTestClass(), testContext.getTestMethod());
         MockAuthzState state = holder(testContext).begin();
         state.setStrictness(annotation.strictness());
+        annotationRules.forEach(state::addRule);
     }
 
     /**

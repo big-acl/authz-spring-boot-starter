@@ -66,7 +66,8 @@ public final class EndOfTestChecks {
         for (Rule rule : unused) {
             text.append("\n  ").append(rule.describe());
             if (rule.declarationSite() != null) {
-                text.append("\n      at ").append(rule.declarationSite());
+                text.append("\n      ").append(rule.origin() == RuleOrigin.FLUENT ? "at " : "")
+                        .append(rule.declarationSite());
             }
         }
         text.append("\nCheck that the secured call goes through Spring method security, or mark ")

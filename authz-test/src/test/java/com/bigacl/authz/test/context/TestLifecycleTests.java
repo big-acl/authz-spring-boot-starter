@@ -200,12 +200,16 @@ class TestLifecycleTests {
 
     @SpringBootTest
     static class NotOptedIn {
+
+        void test() {
+        }
     }
 
     @Test
-    void theListenerDoesNotTouchTheContextOfATestClassThatDoesNotOptIn() {
+    void theListenerDoesNotTouchTheContextOfATestClassThatDoesNotOptIn() throws Exception {
         TestContext testContext = mock(TestContext.class);
         given(testContext.getTestClass()).willReturn((Class) NotOptedIn.class);
+        given(testContext.getTestMethod()).willReturn(NotOptedIn.class.getDeclaredMethod("test"));
         MockAuthzTestExecutionListener listener = new MockAuthzTestExecutionListener();
 
         listener.beforeTestMethod(testContext);
