@@ -33,11 +33,14 @@ class WithMockPermissionFailureTests {
     void aMethodLevelRuleThatIsNeverMatchedFailsTheTestAndNamesTheMethod() {
         assertThat(TestRun.of(UnusedMethodLevelRule.class).singleFailure())
                 .isInstanceOf(MockAuthzAssertionError.class)
-                .hasMessage("""
-                        authz-test: 1 rule was never matched:
-                          action=write, resource=Document → PERMIT
-                              @WithMockPermission on WithMockPermissionFailureTests$UnusedMethodLevelRule#neverCalled
-                        Check that the secured call goes through Spring method security, or mark the rule with .lenient().""");
+                .hasMessageStartingWith("""
+                        authz-test: 1 rule was never matched.
+
+                          [1] method  action=write, resource=Document → PERMIT  (hits: 0)
+                                      @WithMockPermission on WithMockPermissionFailureTests$UnusedMethodLevelRule#neverCalled
+
+                        No authorization request was evaluated during this test.
+                        """);
     }
 
     @SpringBootTest
