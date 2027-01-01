@@ -86,3 +86,4 @@ application-local.properties
 credentials.json
 /.claude/
 /.idea/
+/docs/

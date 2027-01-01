@@ -106,6 +106,40 @@ public class DocumentService {
 }
 ```
 
+## hasPermission() Variants
+
+Spring Security's `hasPermission()` has two signatures:
+
+### Object-based
+
+```java
+// hasPermission(targetDomainObject, permission)
+@PreAuthorize("hasPermission(#document, 'write')")
+public void updateDocument(Document document) { }
+
+@PostAuthorize("hasPermission(returnObject, 'read')")
+public Document getDocument(String id) { }
+```
+
+The `targetDomainObject` is converted to a `Resource` using registered `ResourceConverter` beans. When no converter supports the object, the resource type is the simple class name and the id is read from `getId()` (or an `id` field, then `toString()`); no properties are sent.
+
+### ID-based
+
+```java
+// hasPermission(targetId, targetType, permission)
+@PreAuthorize("hasPermission(#id, 'Document', 'read')")
+public Document getDocument(String id) { }
+
+@PreAuthorize("hasPermission(#id, 'Document', 'delete')")
+public void deleteDocument(String id) { }
+```
+
+The resource is built from the type and id only: it carries no properties. Use the object-based variant with a `ResourceConverter` when the policy needs resource attributes.
+
+### When the PDP is not called
+
+Access is denied without contacting the PDP when the caller is not authenticated, when the target object is `null` (object-based variant) or when the target type is `null` (ID-based variant). An exception raised while building or evaluating the request is handled according to `authz.fail-closed`.
+
 ## Configuration Reference
 
 ### Core Configuration
@@ -151,27 +185,32 @@ authz:
 ```rego
 package authz
 
+import future.keywords.if
+import future.keywords.in
+
 default allow := false
 
 # Allow admins everything
-allow {
+allow if {
     "ROLE_ADMIN" in input.subject.roles
 }
 
 # Allow users to read their own documents
-allow {
+allow if {
     input.action.name == "read"
     input.resource.type == "Document"
     input.resource.owner_id == input.subject.id
 }
 
 # Allow users to read non-confidential documents
-allow {
+allow if {
     input.action.name == "read"
     input.resource.type == "Document"
     not input.resource.confidential
 }
 ```
+
+Subject, resource and action properties are flattened into the OPA input: a resource property `owner_id` is read as `input.resource.owner_id`. See [What the PDP Receives](#what-the-pdp-receives).
 
 ### Amazon Verified Permissions (AVP)
 
@@ -218,6 +257,17 @@ Subject subject = Subject.builder()
     .build();
 ```
 
+Unless you provide your own `SubjectResolver`, the subject is derived from the Spring Security `Authentication`:
+
+| Field | Default | With a JWT (`JwtAuthenticationToken`) |
+|---|---|---|
+| `type` | `authz.subject.default-type` (`user`) | `sub_type` claim if present |
+| `id` | `Authentication.getName()` | `sub` claim |
+| `properties.roles` | granted authorities (e.g. `ROLE_USER`) | same |
+| other properties | `principal_class` | `email`, `name`, `preferred_username`, `groups`, `tenant_id`, `org_id` claims when present |
+
+JWT support is active when `spring-security-oauth2-resource-server` is on the classpath.
+
 ### Resource
 
 Represents the target of the access request.
@@ -249,10 +299,23 @@ Additional environmental information for evaluation.
 ```java
 AuthzContext context = AuthzContext.builder()
     .value("client_ip", "192.168.1.100")
-    .value("timestamp", Instant.now().toString())
     .value("request_uri", "/api/documents/123")
     .build();
 ```
+
+### What the PDP Receives
+
+Each connector maps the model to its PDP's own format:
+
+| | OPA | AVP | AuthZEN |
+|---|---|---|---|
+| Subject | `input.subject.type`, `input.subject.id` | principal `entityType` / `entityId` | `subject.type`, `subject.id` |
+| Resource | `input.resource.type`, `input.resource.id` | resource `entityType` / `entityId` | `resource.type`, `resource.id` |
+| Action | `input.action.name` | action id, with action type `Action` | `action.name` |
+| Properties | flattened next to `type` / `id` (e.g. `input.resource.owner_id`) | **not sent** | `subject.properties`, `resource.properties`, `action.properties` |
+| Context | `input.context` | request context | `context` |
+
+With AVP, subject, resource and action properties are not transmitted: Cedar policies can only rely on entity identifiers and the context.
 
 ## Extension Points
 
@@ -328,11 +391,12 @@ public class CustomContextProvider implements AuthzContextProvider {
             .value("client_ip", request.getRemoteAddr())
             .value("user_agent", request.getHeader("User-Agent"))
             .value("tenant_id", request.getHeader("X-Tenant-ID"))
-            .value("timestamp", Instant.now().toString())
             .build();
     }
 }
 ```
+
+Avoid values that change on every call (timestamps, request ids) if you rely on caching: see [Caching](#caching).
 
 ## Caching
 
@@ -345,6 +409,10 @@ authz:
     ttl: 5m        # Time-to-live for cache entries
     max-size: 10000 # Maximum number of cached decisions
 ```
+
+The cache key is made of the subject, the resource, the action and **all context values**. A cached decision is reused only when the context is identical.
+
+> **Note:** the default `AuthzContextProvider` adds a `timestamp` to every request, so with the default configuration two requests never share a cache entry. To benefit from the cache, register your own `AuthzContextProvider` that only returns stable values.
 
 ### Cache Invalidation
 
@@ -374,34 +442,6 @@ System.out.println("Miss count: " + stats.missCount());
 System.out.println("Size: " + stats.size());
 ```
 
-## hasPermission() Variants
-
-Spring Security's `hasPermission()` has two signatures:
-
-### Object-based
-
-```java
-// hasPermission(targetDomainObject, permission)
-@PreAuthorize("hasPermission(#document, 'write')")
-public void updateDocument(Document document) { }
-
-@PostAuthorize("hasPermission(returnObject, 'read')")
-public Document getDocument(String id) { }
-```
-
-The `targetDomainObject` is converted to a `Resource` using registered `ResourceConverter` beans.
-
-### ID-based
-
-```java
-// hasPermission(targetId, targetType, permission)
-@PreAuthorize("hasPermission(#id, 'Document', 'read')")
-public Document getDocument(String id) { }
-
-@PreAuthorize("hasPermission(#id, 'Document', 'delete')")
-public void deleteDocument(String id) { }
-```
-
 ## Sample Application
 
 A complete sample application is included in the `authz-sample-app` module.
@@ -409,13 +449,14 @@ A complete sample application is included in the `authz-sample-app` module.
 ### Running with OPA
 
 ```bash
-# Start OPA with Docker
-cd authz-sample-app/docker
-docker-compose up -d
+# Build and install the modules (from the repository root)
+./mvnw clean install
+
+# Start OPA with the sample policy
+docker compose -f authz-sample-app/docker/docker-compose.yml up -d opa
 
 # Run the application
-cd ..
-mvn spring-boot:run -Dspring.profiles.active=opa
+./mvnw -pl authz-sample-app spring-boot:run -Dspring-boot.run.profiles=opa
 ```
 
 ### Testing
@@ -424,7 +465,7 @@ mvn spring-boot:run -Dspring.profiles.active=opa
 # As alice (admin) - should succeed
 curl -u alice:password http://localhost:8080/api/documents/doc-001
 
-# As bob (user) - may be denied for confidential documents
+# As bob (user) - permitted or denied by the OPA policy
 curl -u bob:password http://localhost:8080/api/documents/doc-002
 
 # Create a document
@@ -455,10 +496,10 @@ git clone https://github.com/big-acl/authz-spring-boot-starter.git
 cd authz-spring-boot-starter
 
 # Build
-mvn clean install
+./mvnw clean install
 
 # Run tests
-mvn test
+./mvnw test
 ```
 
 ## Requirements
