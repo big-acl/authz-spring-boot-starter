@@ -6,11 +6,14 @@ import com.bigacl.authz.test.RecordedEvaluation;
 import com.bigacl.authz.test.RecordedEvaluation.Outcome;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -33,6 +36,9 @@ public final class MockAuthzState {
     private final List<RecordedEvaluation> evaluations = new ArrayList<>();
 
     private final List<OpenChain> openChains = new CopyOnWriteArrayList<>();
+
+    /** Sequence numbers of the evaluations covered by a successful verification. */
+    private final Set<Integer> verified = ConcurrentHashMap.newKeySet();
 
     /**
      * Adds a rule. It takes precedence over the rules declared before it.
@@ -125,6 +131,22 @@ public final class MockAuthzState {
         synchronized (evaluations) {
             return List.copyOf(evaluations);
         }
+    }
+
+    /**
+     * Remembers that the evaluations were covered by a successful verification.
+     */
+    public void markVerified(Collection<RecordedEvaluation> covered) {
+        covered.forEach(evaluation -> verified.add(evaluation.sequence()));
+    }
+
+    /**
+     * The evaluations that no successful verification has covered, in arrival order.
+     */
+    public List<RecordedEvaluation> unverifiedEvaluations() {
+        return evaluations().stream()
+                .filter(evaluation -> !verified.contains(evaluation.sequence()))
+                .toList();
     }
 
     private void record(AuthzRequest request, Outcome outcome, AuthzResponse response,
