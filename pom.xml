@@ -52,7 +52,7 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
         <!-- Spring Boot -->
-        <spring-boot.version>4.1.4</spring-boot.version>
+        <spring-boot.version>4.2.1</spring-boot.version>
 
         <!-- AWS SDK -->
         <aws-sdk.version>2.61.10</aws-sdk.version>
