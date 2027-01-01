@@ -8,6 +8,7 @@ import com.bigacl.authz.core.pdp.PolicyEvaluationException;
 import com.bigacl.authz.test.RecordedEvaluation.Outcome;
 import com.bigacl.authz.test.internal.DefaultMockAuthz;
 import com.bigacl.authz.test.internal.MockAuthzState;
+import com.bigacl.authz.test.internal.MockAuthzStateHolder;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -19,11 +20,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class VerificationTests {
 
-    private final MockAuthzState state = new MockAuthzState();
+    private final MockAuthzStateHolder holder = new MockAuthzStateHolder();
 
-    private final MockAuthz authz = new DefaultMockAuthz(() -> state);
+    private final MockAuthzState state = holder.begin();
 
-    private final MockPolicyDecisionPoint pdp = new MockPolicyDecisionPoint(() -> state);
+    private final MockAuthz authz = new DefaultMockAuthz(holder);
+
+    private final MockPolicyDecisionPoint pdp = new MockPolicyDecisionPoint(holder);
 
     // --- requests() and evaluations()
 

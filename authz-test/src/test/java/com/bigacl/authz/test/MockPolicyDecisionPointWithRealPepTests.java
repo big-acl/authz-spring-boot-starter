@@ -10,6 +10,7 @@ import com.bigacl.authz.core.resolver.ResourceConverter;
 import com.bigacl.authz.test.RecordedEvaluation.Outcome;
 import com.bigacl.authz.test.internal.Answer;
 import com.bigacl.authz.test.internal.MockAuthzState;
+import com.bigacl.authz.test.internal.MockAuthzStateHolder;
 import com.bigacl.authz.test.internal.RequestCriteria;
 import com.bigacl.authz.test.internal.Rule;
 import com.bigacl.authz.test.internal.RuleOrigin;
@@ -32,7 +33,9 @@ class MockPolicyDecisionPointWithRealPepTests {
 
     private static final Authentication ALICE = new TestingAuthenticationToken("alice", "n/a", "ROLE_USER");
 
-    private final MockAuthzState state = new MockAuthzState();
+    private final MockAuthzStateHolder holder = new MockAuthzStateHolder();
+
+    private final MockAuthzState state = holder.begin();
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
@@ -111,7 +114,7 @@ class MockPolicyDecisionPointWithRealPepTests {
         AuthzProperties properties = new AuthzProperties();
         properties.setFailClosed(failClosed);
         return new AuthzPermissionEvaluator(
-                new MockPolicyDecisionPoint(() -> state),
+                new MockPolicyDecisionPoint(holder),
                 new DefaultSubjectResolver("user"),
                 List.of(new InvoiceConverter()),
                 () -> AuthzContext.of("tenant_id", "t1"),

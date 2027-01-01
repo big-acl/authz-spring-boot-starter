@@ -37,6 +37,8 @@ public final class MockAuthzState {
 
     private final List<OpenChain> openChains = new CopyOnWriteArrayList<>();
 
+    private final List<UnattributedRequest> unattributedRequests = new CopyOnWriteArrayList<>();
+
     /** Sequence numbers of the evaluations covered by a successful verification. */
     private final Set<Integer> verified = ConcurrentHashMap.newKeySet();
 
@@ -131,6 +133,22 @@ public final class MockAuthzState {
         synchronized (evaluations) {
             return List.copyOf(evaluations);
         }
+    }
+
+    /**
+     * Remembers that a request arrived on a thread that belongs to no test while this test
+     * and others were running in parallel. The request was denied and answered by no rule;
+     * any of those tests may be the one that caused it.
+     */
+    void recordUnattributedRequest(AuthzRequest request, String threadName) {
+        unattributedRequests.add(new UnattributedRequest(request, threadName));
+    }
+
+    /**
+     * The requests that could not be attributed to one test. Immutable snapshot.
+     */
+    public List<UnattributedRequest> unattributedRequests() {
+        return List.copyOf(unattributedRequests);
     }
 
     /**

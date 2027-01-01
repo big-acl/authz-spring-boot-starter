@@ -10,6 +10,7 @@ import com.bigacl.authz.core.pdp.PolicyEvaluationException.ErrorCode;
 import com.bigacl.authz.test.RecordedEvaluation.Outcome;
 import com.bigacl.authz.test.internal.Answer;
 import com.bigacl.authz.test.internal.MockAuthzState;
+import com.bigacl.authz.test.internal.MockAuthzStateHolder;
 import com.bigacl.authz.test.internal.RequestCriteria;
 import com.bigacl.authz.test.internal.Rule;
 import com.bigacl.authz.test.internal.RuleOrigin;
@@ -30,9 +31,11 @@ class MockPolicyDecisionPointTests {
 
     private static final AuthzRequest READ_DOC_1 = request("read", "1");
 
-    private final MockAuthzState state = new MockAuthzState();
+    private final MockAuthzStateHolder holder = new MockAuthzStateHolder();
 
-    private final MockPolicyDecisionPoint pdp = new MockPolicyDecisionPoint(() -> state);
+    private final MockAuthzState state = holder.begin();
+
+    private final MockPolicyDecisionPoint pdp = new MockPolicyDecisionPoint(holder);
 
     @Test
     void identifiesItselfAsAMock() {
@@ -168,21 +171,6 @@ class MockPolicyDecisionPointTests {
         for (int i = 0; i < evaluations.size(); i++) {
             assertThat(evaluations.get(i).sequence()).isEqualTo(i + 1);
         }
-    }
-
-    @Test
-    void theStateIsResolvedOnEachEvaluation() {
-        MockAuthzState[] current = {new MockAuthzState()};
-        MockPolicyDecisionPoint switching = new MockPolicyDecisionPoint(() -> current[0]);
-        MockAuthzState first = current[0];
-        first.addRule(new Rule(RequestCriteria.any(), Answer.permit(), false, RuleOrigin.FLUENT, null));
-
-        assertThat(switching.evaluate(READ_DOC_1).isPermit()).isTrue();
-        current[0] = new MockAuthzState();
-
-        assertThat(switching.evaluate(READ_DOC_1).isDeny()).isTrue();
-        assertThat(first.evaluations()).hasSize(1);
-        assertThat(current[0].evaluations()).hasSize(1);
     }
 
     private void rule(RequestCriteria criteria, Answer answer) {

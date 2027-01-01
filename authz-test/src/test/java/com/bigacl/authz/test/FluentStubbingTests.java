@@ -10,6 +10,7 @@ import com.bigacl.authz.core.pdp.PolicyEvaluationException.ErrorCode;
 import com.bigacl.authz.test.RecordedEvaluation.Outcome;
 import com.bigacl.authz.test.internal.DefaultMockAuthz;
 import com.bigacl.authz.test.internal.MockAuthzState;
+import com.bigacl.authz.test.internal.MockAuthzStateHolder;
 import com.bigacl.authz.test.internal.OpenChain;
 import com.bigacl.authz.test.internal.Rule;
 import com.bigacl.authz.test.internal.RuleOrigin;
@@ -23,11 +24,13 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 class FluentStubbingTests {
 
-    private final MockAuthzState state = new MockAuthzState();
+    private final MockAuthzStateHolder holder = new MockAuthzStateHolder();
 
-    private final MockAuthz authz = new DefaultMockAuthz(() -> state);
+    private final MockAuthzState state = holder.begin();
 
-    private final MockPolicyDecisionPoint pdp = new MockPolicyDecisionPoint(() -> state);
+    private final MockAuthz authz = new DefaultMockAuthz(holder);
+
+    private final MockPolicyDecisionPoint pdp = new MockPolicyDecisionPoint(holder);
 
     // --- criteria
 
