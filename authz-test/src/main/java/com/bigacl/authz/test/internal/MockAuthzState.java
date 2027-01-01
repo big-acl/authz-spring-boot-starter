@@ -1,22 +1,36 @@
 package com.bigacl.authz.test.internal;
 
 import com.bigacl.authz.core.model.AuthzRequest;
+import com.bigacl.authz.core.model.AuthzResponse;
+import com.bigacl.authz.test.RecordedEvaluation;
+import com.bigacl.authz.test.RecordedEvaluation.Outcome;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.ListIterator;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * The rules of one test.
+ * The rules of one test and the requests evaluated during it.
  * <p>
  * Safe for concurrent use: a test may declare rules on its own thread while requests are
  * evaluated on others.
  */
 public final class MockAuthzState {
 
+    /**
+     * Key set to {@code true} in the context of the response to a request that matched no rule.
+     */
+    public static final String UNMATCHED_MARKER = "authz_test_unmatched";
+
+    static final String UNMATCHED_REASON = "authz-test: no rule matches this request";
+
     private final List<Rule> rules = new CopyOnWriteArrayList<>();
+
+    private final List<RecordedEvaluation> evaluations = new ArrayList<>();
 
     /**
      * Adds a rule. It takes precedence over the rules declared before it.
@@ -44,6 +58,52 @@ public final class MockAuthzState {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Answers the request with the winning rule and records the evaluation, whatever its
+     * outcome.
+     *
+     * @return the response of the winning rule, or a deny response when no rule matches
+     * @throws RuntimeException the failure simulated by the winning rule
+     */
+    public AuthzResponse evaluate(AuthzRequest request) {
+        Optional<Rule> winner = resolve(request);
+        if (winner.isEmpty()) {
+            AuthzResponse response = AuthzResponse.deny(Map.of("reason", UNMATCHED_REASON, UNMATCHED_MARKER, true));
+            record(request, Outcome.UNMATCHED, response, null, null);
+            return response;
+        }
+        Rule rule = winner.get();
+        AuthzResponse response;
+        try {
+            response = rule.answer().apply(request);
+        } catch (RuntimeException failure) {
+            record(request, Outcome.ERROR, null, failure, rule);
+            throw failure;
+        }
+        record(request, response.isPermit() ? Outcome.PERMIT : Outcome.DENY, response, null, rule);
+        return response;
+    }
+
+    /**
+     * The evaluations in arrival order. Immutable snapshot.
+     */
+    public List<RecordedEvaluation> evaluations() {
+        synchronized (evaluations) {
+            return List.copyOf(evaluations);
+        }
+    }
+
+    private void record(AuthzRequest request, Outcome outcome, AuthzResponse response,
+            RuntimeException error, Rule rule) {
+        String ruleDescription = rule != null ? rule.describe() : null;
+        String threadName = Thread.currentThread().getName();
+        // One lock for numbering and appending, so that the sequence is the position in the list
+        synchronized (evaluations) {
+            evaluations.add(new RecordedEvaluation(evaluations.size() + 1, request, outcome, response, error,
+                    ruleDescription, threadName));
+        }
     }
 
     /**
