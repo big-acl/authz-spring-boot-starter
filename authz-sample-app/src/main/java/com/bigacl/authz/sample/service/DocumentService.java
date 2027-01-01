@@ -34,8 +34,12 @@ public class DocumentService {
 
     /**
      * Get a document by ID with read permission check.
+     * <p>
+     * The Optional is unwrapped in the expression so that the PDP receives the Document
+     * (and its properties, through DocumentResourceConverter). An empty result is let
+     * through: there is nothing to protect and the controller answers 404.
      */
-    @PostAuthorize("hasPermission(returnObject, 'read')")
+    @PostAuthorize("returnObject.isEmpty() or hasPermission(returnObject.get(), 'read')")
     public Optional<Document> findById(String id) {
         return Optional.ofNullable(documents.get(id));
     }
