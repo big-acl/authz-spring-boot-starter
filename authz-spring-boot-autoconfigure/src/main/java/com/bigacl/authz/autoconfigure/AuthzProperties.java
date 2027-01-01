@@ -3,6 +3,8 @@ package com.bigacl.authz.autoconfigure;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.Duration;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
  * Configuration properties for AuthZ PEP.
@@ -316,6 +318,20 @@ public class AuthzProperties {
          * Maximum number of cache entries.
          */
         private long maxSize = 10000;
+
+        /**
+         * Context keys left out of the cache key. Use it for values that change on every
+         * request and would otherwise prevent any cache hit.
+         */
+        private Set<String> ignoredContextKeys = new LinkedHashSet<>(Set.of("timestamp", "correlation_id"));
+
+        public Set<String> getIgnoredContextKeys() {
+            return ignoredContextKeys;
+        }
+
+        public void setIgnoredContextKeys(Set<String> ignoredContextKeys) {
+            this.ignoredContextKeys = ignoredContextKeys;
+        }
 
         public boolean isEnabled() {
             return enabled;

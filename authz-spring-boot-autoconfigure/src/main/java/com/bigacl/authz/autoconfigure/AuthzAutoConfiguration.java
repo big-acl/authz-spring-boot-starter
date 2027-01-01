@@ -142,7 +142,8 @@ public class AuthzAutoConfiguration {
         public AuthzCacheProvider authzCacheProvider(AuthzProperties properties) {
             AuthzProperties.CacheProperties cacheProps = properties.getCache();
             logger.info("Creating Caffeine cache with TTL: {}, maxSize: {}", cacheProps.getTtl(), cacheProps.getMaxSize());
-            return new CaffeineAuthzCacheProvider(cacheProps.getTtl(), cacheProps.getMaxSize());
+            return new CaffeineAuthzCacheProvider(cacheProps.getTtl(), cacheProps.getMaxSize(),
+                    cacheProps.getIgnoredContextKeys());
         }
     }
 }

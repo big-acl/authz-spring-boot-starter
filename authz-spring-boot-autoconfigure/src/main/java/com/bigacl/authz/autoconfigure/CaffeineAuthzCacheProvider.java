@@ -10,14 +10,20 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
-import java.util.Objects;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 /**
  * Caffeine-based implementation of AuthzCacheProvider.
  * Provides high-performance in-memory caching for authorization decisions.
+ * <p>
+ * The cache key is made of the subject, the resource, the action and the context values,
+ * except the context keys listed as ignored. Ignored keys are meant for values that change
+ * on every request (timestamp, correlation id) and would otherwise prevent any cache hit.
  */
 public class CaffeineAuthzCacheProvider implements AuthzCacheProvider {
 
@@ -26,8 +32,20 @@ public class CaffeineAuthzCacheProvider implements AuthzCacheProvider {
     private final Cache<CacheKey, AuthzResponse> cache;
     private final ConcurrentMap<String, ConcurrentMap<CacheKey, Boolean>> subjectIndex;
     private final ConcurrentMap<String, ConcurrentMap<CacheKey, Boolean>> resourceIndex;
+    private final Set<String> ignoredContextKeys;
 
+    /**
+     * Creates a cache whose key includes every context value.
+     */
     public CaffeineAuthzCacheProvider(Duration ttl, long maxSize) {
+        this(ttl, maxSize, Set.of());
+    }
+
+    /**
+     * @param ignoredContextKeys context keys left out of the cache key
+     */
+    public CaffeineAuthzCacheProvider(Duration ttl, long maxSize, Set<String> ignoredContextKeys) {
+        this.ignoredContextKeys = ignoredContextKeys != null ? Set.copyOf(ignoredContextKeys) : Set.of();
         this.cache = Caffeine.newBuilder()
                 .expireAfterWrite(ttl)
                 .maximumSize(maxSize)
@@ -41,26 +59,27 @@ public class CaffeineAuthzCacheProvider implements AuthzCacheProvider {
         this.subjectIndex = new ConcurrentHashMap<>();
         this.resourceIndex = new ConcurrentHashMap<>();
 
-        logger.info("Initialized Caffeine cache with TTL={}, maxSize={}", ttl, maxSize);
+        logger.info("Initialized Caffeine cache with TTL={}, maxSize={}, ignoredContextKeys={}",
+                ttl, maxSize, this.ignoredContextKeys);
     }
 
     @Override
     public Optional<AuthzResponse> get(AuthzRequest request) {
-        CacheKey key = CacheKey.from(request);
+        CacheKey key = cacheKey(request);
         AuthzResponse response = cache.getIfPresent(key);
         return Optional.ofNullable(response);
     }
 
     @Override
     public void put(AuthzRequest request, AuthzResponse response) {
-        CacheKey key = CacheKey.from(request);
+        CacheKey key = cacheKey(request);
         cache.put(key, response);
         addToIndexes(key, request);
     }
 
     @Override
     public void invalidate(AuthzRequest request) {
-        CacheKey key = CacheKey.from(request);
+        CacheKey key = cacheKey(request);
         cache.invalidate(key);
         removeFromIndexes(key);
     }
@@ -134,8 +153,24 @@ public class CaffeineAuthzCacheProvider implements AuthzCacheProvider {
         }
     }
 
+    private CacheKey cacheKey(AuthzRequest request) {
+        Map<String, Object> context = new HashMap<>(request.context().values());
+        context.keySet().removeAll(ignoredContextKeys);
+        return new CacheKey(
+                request.subject().type(),
+                request.subject().id(),
+                request.resource().type(),
+                request.resource().id(),
+                request.action().name(),
+                context
+        );
+    }
+
     /**
      * Cache key that uniquely identifies an authorization request.
+     * <p>
+     * Holds the context values themselves rather than their hash code: two different
+     * contexts with the same hash code must not share a cached decision.
      */
     private record CacheKey(
             String subjectType,
@@ -143,35 +178,7 @@ public class CaffeineAuthzCacheProvider implements AuthzCacheProvider {
             String resourceType,
             String resourceId,
             String actionName,
-            int contextHash
+            Map<String, Object> context
     ) {
-        static CacheKey from(AuthzRequest request) {
-            return new CacheKey(
-                    request.subject().type(),
-                    request.subject().id(),
-                    request.resource().type(),
-                    request.resource().id(),
-                    request.action().name(),
-                    request.context().values().hashCode()
-            );
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) return true;
-            if (o == null || getClass() != o.getClass()) return false;
-            CacheKey cacheKey = (CacheKey) o;
-            return contextHash == cacheKey.contextHash &&
-                    Objects.equals(subjectType, cacheKey.subjectType) &&
-                    Objects.equals(subjectId, cacheKey.subjectId) &&
-                    Objects.equals(resourceType, cacheKey.resourceType) &&
-                    Objects.equals(resourceId, cacheKey.resourceId) &&
-                    Objects.equals(actionName, cacheKey.actionName);
-        }
-
-        @Override
-        public int hashCode() {
-            return Objects.hash(subjectType, subjectId, resourceType, resourceId, actionName, contextHash);
-        }
     }
 }

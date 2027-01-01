@@ -161,6 +161,7 @@ authz:
     enabled: true
     ttl: 5m
     max-size: 10000
+    ignored-context-keys: timestamp, correlation_id  # context keys left out of the cache key
 
   # PDP configuration
   pdp:
@@ -396,7 +397,7 @@ public class CustomContextProvider implements AuthzContextProvider {
 }
 ```
 
-Avoid values that change on every call (timestamps, request ids) if you rely on caching: see [Caching](#caching).
+If you add values that change on every call (timestamps, request ids) and rely on caching, list their keys in `authz.cache.ignored-context-keys`: see [Caching](#caching).
 
 ## Caching
 
@@ -410,9 +411,17 @@ authz:
     max-size: 10000 # Maximum number of cached decisions
 ```
 
-The cache key is made of the subject, the resource, the action and **all context values**. A cached decision is reused only when the context is identical.
+The cache key is made of the subject, the resource, the action and the context values. A cached decision is reused only when all of them are identical.
 
-> **Note:** the default `AuthzContextProvider` adds a `timestamp` to every request, so with the default configuration two requests never share a cache entry. To benefit from the cache, register your own `AuthzContextProvider` that only returns stable values.
+Context keys that change on every request would prevent any cache hit, so they can be left out of the key. By default `timestamp` and `correlation_id` (both set by the default `AuthzContextProvider`) are ignored:
+
+```yaml
+authz:
+  cache:
+    ignored-context-keys: timestamp, correlation_id
+```
+
+A decision served from the cache was computed with the ignored values of the first request: do not cache, or use a short TTL, if your policies depend on them (time-based rules, for instance).
 
 ### Cache Invalidation
 
