@@ -4,6 +4,7 @@ import com.bigacl.authz.core.model.AuthzRequest;
 import com.bigacl.authz.core.model.AuthzResponse;
 import com.bigacl.authz.test.RecordedEvaluation;
 import com.bigacl.authz.test.RecordedEvaluation.Outcome;
+import com.bigacl.authz.test.Strictness;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -41,6 +42,19 @@ public final class MockAuthzState {
 
     /** Sequence numbers of the evaluations covered by a successful verification. */
     private final Set<Integer> verified = ConcurrentHashMap.newKeySet();
+
+    private volatile Strictness strictness = Strictness.STRICT;
+
+    /**
+     * Whether unmatched requests and unused rules are findings at the end of the test.
+     */
+    public Strictness strictness() {
+        return strictness;
+    }
+
+    public void setStrictness(Strictness strictness) {
+        this.strictness = Objects.requireNonNull(strictness, "strictness must not be null");
+    }
 
     /**
      * Adds a rule. It takes precedence over the rules declared before it.

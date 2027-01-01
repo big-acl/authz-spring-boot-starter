@@ -38,15 +38,21 @@ final class Diagnostics {
      * {@code #2  subject=user/alice, action=read, resource=Document/123 → DENY}.
      */
     static String describe(RecordedEvaluation evaluation) {
-        AuthzRequest request = evaluation.request();
+        return "#" + evaluation.sequence() + "  " + describe(evaluation.request())
+                + " → " + describeOutcome(evaluation);
+    }
+
+    /**
+     * One request on one line, for example
+     * {@code subject=user/alice, action=read, resource=Document/123}.
+     */
+    static String describe(AuthzRequest request) {
         String resource = request.resource().id() != null
                 ? request.resource().type() + "/" + request.resource().id()
                 : request.resource().type() + " (no id)";
-        return "#" + evaluation.sequence()
-                + "  subject=" + request.subject().type() + "/" + request.subject().id()
+        return "subject=" + request.subject().type() + "/" + request.subject().id()
                 + ", action=" + request.action().name()
-                + ", resource=" + resource
-                + " → " + describeOutcome(evaluation);
+                + ", resource=" + resource;
     }
 
     static String evaluations(int count) {

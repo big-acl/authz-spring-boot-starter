@@ -49,6 +49,14 @@ public interface MockAuthz {
     Stubbing denyAll();
 
     /**
+     * Switches the current test to {@link Strictness#LENIENT}: requests that match no rule
+     * and rules that are never matched no longer fail it. Such requests are still denied.
+     *
+     * @return this object, for chaining
+     */
+    MockAuthz lenient();
+
+    /**
      * The requests received during the current test, in arrival order, as built by the PEP.
      * Immutable snapshot: it does not change when further requests arrive.
      * <p>

@@ -1,6 +1,7 @@
 package com.bigacl.authz.test.context;
 
 import com.bigacl.authz.test.MockAuthz;
+import com.bigacl.authz.test.Strictness;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 
 import java.lang.annotation.Documented;
@@ -36,6 +37,9 @@ import java.lang.annotation.Target;
  * and with slice tests such as {@code @WebMvcTest}. Test classes that use it on the same
  * configuration share one application context.
  * <p>
+ * Each test starts with no rule and no recorded request. By default a test fails at its end
+ * when a request matched no rule or when a rule was never matched: see {@link #strictness()}.
+ * <p>
  * Method security is not enabled on behalf of the application: in a slice test, import the
  * configuration class that carries {@code @EnableMethodSecurity}.
  */
@@ -46,4 +50,12 @@ import java.lang.annotation.Target;
 // Resolved from META-INF/spring/com.bigacl.authz.test.context.AutoConfigureMockAuthz.imports
 @ImportAutoConfiguration
 public @interface AutoConfigureMockAuthz {
+
+    /**
+     * The strictness the tests of the class start with. A test can relax it for itself
+     * with {@link MockAuthz#lenient()}.
+     * <p>
+     * Test classes that differ only by this attribute still share one application context.
+     */
+    Strictness strictness() default Strictness.STRICT;
 }
