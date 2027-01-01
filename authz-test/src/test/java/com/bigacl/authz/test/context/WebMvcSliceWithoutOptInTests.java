@@ -1,9 +1,9 @@
-package com.bigacl.authz.test.spike;
+package com.bigacl.authz.test.context;
 
 import com.bigacl.authz.core.pdp.PolicyDecisionPoint;
-import com.bigacl.authz.test.spike.app.FixtureDocumentController;
-import com.bigacl.authz.test.spike.app.FixtureDocumentService;
-import com.bigacl.authz.test.spike.app.FixtureSecurityConfiguration;
+import com.bigacl.authz.test.context.app.FixtureDocumentController;
+import com.bigacl.authz.test.context.app.FixtureDocumentService;
+import com.bigacl.authz.test.context.app.FixtureSecurityConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;

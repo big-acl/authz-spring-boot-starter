@@ -1,0 +1,2 @@
+org.springframework.test.context.ContextCustomizerFactory=\
+com.bigacl.authz.test.context.MockAuthzContextCustomizerFactory

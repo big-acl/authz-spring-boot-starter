@@ -1,4 +1,4 @@
-package com.bigacl.authz.test.spike.app;
+package com.bigacl.authz.test.context.app;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
