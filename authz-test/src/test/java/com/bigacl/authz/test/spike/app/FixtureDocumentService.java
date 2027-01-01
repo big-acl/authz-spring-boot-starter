@@ -8,6 +8,6 @@ public class FixtureDocumentService {
 
     @PreAuthorize("hasPermission(#id, 'Document', 'read')")
     public String read(String id) {
-        return "content of " + id;
+        return "document content";
     }
 }

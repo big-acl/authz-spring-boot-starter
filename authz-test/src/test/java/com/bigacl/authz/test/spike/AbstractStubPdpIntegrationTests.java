@@ -48,7 +48,7 @@ abstract class AbstractStubPdpIntegrationTests {
     @Test
     @WithMockUser("alice")
     void methodSecurityGoesThroughTheStub() {
-        assertThat(documentService.read("42")).isEqualTo("content of 42");
+        assertThat(documentService.read("42")).isEqualTo("document content");
 
         assertThat(pdp.requests).singleElement().satisfies(request -> {
             assertThat(request.subject().id()).isEqualTo("alice");

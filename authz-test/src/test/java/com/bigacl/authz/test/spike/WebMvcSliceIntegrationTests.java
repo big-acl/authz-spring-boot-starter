@@ -53,7 +53,7 @@ class WebMvcSliceIntegrationTests {
     void aPermitLetsTheRequestThrough() throws Exception {
         mvc.perform(get("/documents/42"))
                 .andExpect(status().isOk())
-                .andExpect(content().string("content of 42"));
+                .andExpect(content().string("document content"));
 
         assertThat(pdp.requests).hasSize(1);
     }
