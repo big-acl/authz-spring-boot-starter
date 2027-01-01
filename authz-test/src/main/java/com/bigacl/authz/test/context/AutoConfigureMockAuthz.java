@@ -37,6 +37,10 @@ import java.lang.annotation.Target;
  * and with slice tests such as {@code @WebMvcTest}. Test classes that use it on the same
  * configuration share one application context.
  * <p>
+ * The context fails to start, with an explanation, when tests would not run against the
+ * simulated PDP: another PDP bean is present (see {@link #allowOtherPdpBeans()}), the real
+ * permission evaluator is not wired, or the application declares its own decision cache.
+ * <p>
  * Each test starts with no rule and no recorded request. By default a test fails at its end
  * when a request matched no rule or when a rule was never matched: see {@link #strictness()}.
  * <p>
@@ -58,4 +62,16 @@ public @interface AutoConfigureMockAuthz {
      * Test classes that differ only by this attribute still share one application context.
      */
     Strictness strictness() default Strictness.STRICT;
+
+    /**
+     * Whether the test context may contain {@code PolicyDecisionPoint} beans other than the
+     * simulated one, typically a bean the application declares unconditionally.
+     * <p>
+     * By default such a context fails to start, because code that injects one of these
+     * beans would call a real PDP. With {@code true} a warning is logged instead; the
+     * simulated PDP stays the primary bean, so the PEP still uses it.
+     * <p>
+     * Test classes that differ by this attribute do not share an application context.
+     */
+    boolean allowOtherPdpBeans() default false;
 }

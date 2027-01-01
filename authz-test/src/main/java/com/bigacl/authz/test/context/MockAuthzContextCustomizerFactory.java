@@ -17,9 +17,8 @@ final class MockAuthzContextCustomizerFactory implements ContextCustomizerFactor
     public ContextCustomizer createContextCustomizer(Class<?> testClass,
             List<ContextConfigurationAttributes> configAttributes) {
         // Also looks at superclasses, enclosing classes of @Nested tests and meta-annotations
-        if (!TestContextAnnotationUtils.hasAnnotation(testClass, AutoConfigureMockAuthz.class)) {
-            return null;
-        }
-        return new MockAuthzContextCustomizer();
+        AutoConfigureMockAuthz annotation = TestContextAnnotationUtils.findMergedAnnotation(
+                testClass, AutoConfigureMockAuthz.class);
+        return annotation != null ? new MockAuthzContextCustomizer(annotation.allowOtherPdpBeans()) : null;
     }
 }

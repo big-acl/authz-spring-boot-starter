@@ -5,6 +5,7 @@ import com.bigacl.authz.test.internal.DefaultMockAuthz;
 import com.bigacl.authz.test.internal.MockAuthzStateHolder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -20,8 +21,10 @@ import java.util.Map;
  * <p>
  * A record: the customizer is part of the key of the context cache, and test classes that
  * opt in with the same settings must share one context.
+ *
+ * @param allowOtherPdpBeans whether other PDP beans are tolerated in the context
  */
-record MockAuthzContextCustomizer() implements ContextCustomizer {
+record MockAuthzContextCustomizer(boolean allowOtherPdpBeans) implements ContextCustomizer {
 
     static final String PROPERTY_SOURCE_NAME = "mockAuthz";
 
@@ -30,6 +33,8 @@ record MockAuthzContextCustomizer() implements ContextCustomizer {
     static final String POLICY_DECISION_POINT_BEAN_NAME = "mockPolicyDecisionPoint";
 
     static final String MOCK_AUTHZ_BEAN_NAME = "mockAuthz";
+
+    static final String GUARD_BEAN_NAME = "mockAuthzGuard";
 
     private static final Logger logger = LoggerFactory.getLogger(MockAuthzContextCustomizer.class);
 
@@ -51,6 +56,9 @@ record MockAuthzContextCustomizer() implements ContextCustomizer {
         policyDecisionPoint.setPrimary(true);
         registry.registerBeanDefinition(POLICY_DECISION_POINT_BEAN_NAME, policyDecisionPoint);
         registry.registerBeanDefinition(MOCK_AUTHZ_BEAN_NAME, new RootBeanDefinition(DefaultMockAuthz.class));
+        ConfigurableListableBeanFactory beanFactory = context.getBeanFactory();
+        registry.registerBeanDefinition(GUARD_BEAN_NAME, new RootBeanDefinition(MockAuthzGuard.class,
+                () -> new MockAuthzGuard(beanFactory, allowOtherPdpBeans)));
 
         logger.info("Mock PDP active for this test context: real PDP connectors and the decision cache are disabled");
     }

@@ -39,6 +39,23 @@ class ContextCachingTests {
         assertThat(contextOf(FirstOptedIn.class)).isSameAs(contextOf(SecondOptedIn.class));
     }
 
+    @SpringBootTest
+    @AutoConfigureMockAuthz(allowOtherPdpBeans = true)
+    static class FirstAllowingOtherPdpBeans {
+    }
+
+    @SpringBootTest
+    @AutoConfigureMockAuthz(allowOtherPdpBeans = true)
+    static class SecondAllowingOtherPdpBeans {
+    }
+
+    @Test
+    void allowOtherPdpBeansSeparatesContexts() {
+        assertThat(contextOf(FirstAllowingOtherPdpBeans.class))
+                .isSameAs(contextOf(SecondAllowingOtherPdpBeans.class))
+                .isNotSameAs(contextOf(FirstOptedIn.class));
+    }
+
     @Test
     void strictnessDoesNotSeparateContexts() {
         assertThat(contextOf(OptedInLenient.class)).isSameAs(contextOf(FirstOptedIn.class));
