@@ -122,7 +122,7 @@ authz-spring-boot-starter/
 
 Each module should have comprehensive unit tests. Use:
 
-- JUnit 5 for test framework
+- JUnit Jupiter for test framework (JUnit 6, version managed by the Spring Boot BOM)
 - Mockito for mocking
 - AssertJ for assertions
 
