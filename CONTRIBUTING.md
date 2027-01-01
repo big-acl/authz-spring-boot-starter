@@ -113,6 +113,7 @@ authz-spring-boot-starter/
 ├── authz-pdp-opa/                  # OPA connector
 ├── authz-pdp-avp/                  # AVP connector
 ├── authz-pdp-authzen/              # AuthZEN connector
+├── authz-test/                     # Testing support (simulated PDP)
 └── authz-sample-app/               # Sample application
 ```
 

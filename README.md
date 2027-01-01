@@ -40,6 +40,7 @@ In the context of authorization architectures, a **Policy Enforcement Point (PEP
 - **Extensible**: Custom subject resolvers, resource converters, and context providers
 - **Spring Boot Auto-configuration**: Zero-config setup with sensible defaults
 - **Fail-safe Options**: Configure fail-open or fail-closed behavior
+- **Testing Support**: Test your authorization without a running PDP, with the optional `authz-test` module
 
 ## Quick Start
 
@@ -451,6 +452,247 @@ System.out.println("Miss count: " + stats.missCount());
 System.out.println("Size: " + stats.size());
 ```
 
+## Testing Your Authorization
+
+The optional `authz-test` module lets you test how your application enforces authorization without a running PDP. It replaces the `PolicyDecisionPoint` with a simulated one that your tests program, while everything else stays real: method security, the permission evaluator, your subject resolver, resource converters and context provider.
+
+A test therefore checks two things: that the application asks the PDP the right question, and that it enforces the answer.
+
+Available from version 0.3.0.
+
+### Setup
+
+```xml
+<dependency>
+    <groupId>com.bigacl</groupId>
+    <artifactId>authz-test</artifactId>
+    <version>0.3.0</version>
+    <scope>test</scope>
+</dependency>
+```
+
+Add `@AutoConfigureMockAuthz` to a Spring test class:
+
+```java
+@SpringBootTest
+@AutoConfigureMockAuthz
+class DocumentServiceAuthzTests {
+
+    @Autowired
+    DocumentService documentService;
+
+    @Autowired
+    MockAuthz authz;
+}
+```
+
+No property, profile or test configuration is needed. In the test context:
+
+- the PDP connectors are disabled, whatever `authz.pdp.type` your configuration selects, so no real PDP can be called;
+- the decision cache is disabled, so every authorization check reaches the simulated PDP;
+- a `MockAuthz` bean is available to declare decisions and verify requests.
+
+Each test starts with no rule. A request that matches no rule is **denied**.
+
+### Declaring Decisions with Annotations
+
+`@WithMockPermission` sits next to `@WithMockUser`. Attributes left out match everything.
+
+```java
+@Test
+@WithMockUser("alice")
+@WithMockPermission(action = "read", resourceType = "Document", resourceId = "doc-001")
+void aPermittedUserReadsTheDocument() {
+    assertThat(documentService.getById("doc-001").getTitle()).isEqualTo("Public Document");
+}
+
+@Test
+@WithMockUser("bob")
+@WithMockPermission(action = "delete", resourceType = "Document", outcome = MockOutcome.DENY)
+void deletionIsRefused() {
+    assertThatThrownBy(() -> documentService.delete("doc-001")).isInstanceOf(AccessDeniedException.class);
+}
+```
+
+On a class, the annotation applies to every test of the class.
+
+### Declaring Decisions in the Test
+
+```java
+@Test
+@WithMockUser("bob")
+void bobReadsEveryDocumentButCannotUpdateTheOnesOfAlice() {
+    authz.when().subject("bob").action("read").resource("Document").thenPermit();
+    authz.when().subject("bob").action("write").resource("Document", "doc-002").thenDeny("not the owner");
+
+    assertThat(documentService.getById("doc-002").getTitle()).isEqualTo("Confidential Report");
+    assertThatThrownBy(() -> documentService.update("doc-002", new Document()))
+            .isInstanceOf(AccessDeniedException.class);
+}
+```
+
+When several rules match a request, the most recently declared one answers. A rule declared in the test therefore overrides a method-level annotation, which overrides a class-level one.
+
+`hasPermission(null, 'Document', 'create')` sends a resource without id; match it with `resourceWithoutId("Document")`.
+
+### Verifying What the PDP Was Asked
+
+```java
+authz.verify().subject("bob").action("read").resource("Document", "doc-002").once();
+authz.verify().subject("bob").action("write").resource("Document", "doc-002").once();
+authz.verifyNoMoreInteractions();
+```
+
+`authz.requests()` returns the requests as your application built them, for assertions on properties and context:
+
+```java
+@Test
+@WithMockUser("bob")
+void findByIdAsksForTheDocumentItselfWithItsProperties() {
+    authz.when().action("read").resource("Document", "doc-002").thenPermit();
+
+    assertThat(documentService.findById("doc-002")).isPresent();
+
+    assertThat(authz.requests()).singleElement().satisfies(request -> {
+        assertThat(request.subject().id()).isEqualTo("bob");
+        assertThat(request.resource().properties())
+                .containsEntry("owner_id", "alice")
+                .containsEntry("confidential", true);
+    });
+}
+```
+
+A call that is rejected before the PDP is consulted (no authentication, for example) is checked with `authz.verifyNoInteractions()`.
+
+### Simulating a PDP Outage
+
+```java
+@Test
+@WithMockUser("alice")
+void anOutageOfThePdpRefusesAccess() {
+    authz.when().resource("Document").thenUnavailable();
+
+    assertThatThrownBy(() -> documentService.getById("doc-001")).isInstanceOf(AccessDeniedException.class);
+
+    authz.verify().action("read").resource("Document", "doc-001").failed();
+}
+```
+
+`thenTimeout()` and `thenError(code)` work the same way. Run the same scenario with `@SpringBootTest(properties = "authz.fail-closed=false")` to check that your application grants access when it is configured to fail open.
+
+### Strict Mode
+
+By default a test fails at its end, even if its own assertions pass, when:
+
+- a request matched no rule: the denial came from a missing rule, not from a decision you declared;
+- a rule declared in the test or on the test method was never matched: the secured code was probably not called as you think (method security not enabled, method called through `this`, typo in the criteria);
+- a `when()` or `verify()` chain has no terminal call.
+
+The failure message shows the request, the rules of the test and the closest one:
+
+```
+authz-test: 1 authorization request matched no rule.
+
+  #1  subject  = user/bob  {roles=[ROLE_USER]}
+      action   = write
+      resource = Document/doc-002
+      context  = {http_method=PUT, request_uri=/api/documents/doc-002}
+      thread   = main
+
+Rules active in this test (newest first):
+  [1] fluent  action=read, resource=Document → PERMIT  (hits: 1)
+              at DocumentServiceAuthzTests.update(DocumentServiceAuthzTests.java:48)
+
+Closest rule: [1] — differs on: action (expected "read", was "write").
+
+The request was DENIED. Add a rule for it, e.g.
+  authz.when().action("write").resource("Document", "doc-002").thenPermit();
+or switch this test to lenient mode with authz.lenient().
+```
+
+To relax the checks:
+
+| Scope | How |
+|-------|-----|
+| One rule that may remain unused | `authz.when()...thenPermit().lenient()` or `@WithMockPermission(lenient = true)` |
+| One test | `authz.lenient()` |
+| A test class | `@AutoConfigureMockAuthz(strictness = Strictness.LENIENT)` |
+
+Class-level `@WithMockPermission` rules may always remain unused. In lenient mode, a request that matches no rule is still denied.
+
+### MockMvc and Slice Tests
+
+With `@SpringBootTest` and `@AutoConfigureMockMvc`, nothing changes:
+
+```java
+@Test
+@WithMockUser("bob")
+void aDeniedUserGets403() throws Exception {
+    authz.when().subject("bob").resource("Document", "doc-002").thenDeny();
+
+    mvc.perform(get("/api/documents/doc-002")).andExpect(status().isForbidden());
+}
+```
+
+A slice test does not scan your application. Import the configuration that carries `@EnableMethodSecurity`, and the secured beans:
+
+```java
+@WebMvcTest(DocumentController.class)
+@Import({SecurityConfig.class, DocumentService.class, DocumentResourceConverter.class})
+@AutoConfigureMockAuthz
+class DocumentControllerSliceAuthzTests {
+}
+```
+
+The module never enables method security on your behalf, so a test cannot pass for an application that forgot it.
+
+### Safeguards
+
+The test context fails to start, with an explanation, when tests would not really run against the simulated PDP:
+
+- another `PolicyDecisionPoint` bean is present, typically one your application declares unconditionally; accept it with `@AutoConfigureMockAuthz(allowOtherPdpBeans = true)`, the simulated PDP stays the primary bean;
+- your application declares its own `PermissionEvaluator`, so `hasPermission()` would not reach the PDP;
+- your application declares its own `AuthzCacheProvider`.
+
+Without `@AutoConfigureMockAuthz` on the test class, the module changes nothing, even when it is on the classpath.
+
+### Limits
+
+- **Policies are not tested.** The module checks the contract between your application and the PDP, not whether your Rego or Cedar policies grant the right access. Test policies with their own tooling (for example `opa test`), and keep a few end-to-end tests against a real PDP.
+- **Other threads under parallel execution.** Rules belong to the thread that runs the test. A secured call made on another thread (real HTTP port, `@Async`, executors) is attributed to the running test when tests run one at a time. With JUnit parallel execution it cannot be attributed: it is denied and the test fails. Keep such test classes out of parallel execution.
+- **Failure messages print test data as is**: subject properties, resource properties and context, without redaction.
+- **Spring tests only.** The annotations are processed by the Spring TestContext framework.
+
+### Keeping the Module Out of Production
+
+Declare `authz-test` with the `test` scope only. To enforce it in your build:
+
+```xml
+<plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-enforcer-plugin</artifactId>
+    <executions>
+        <execution>
+            <id>authz-test-is-test-scoped</id>
+            <goals>
+                <goal>enforce</goal>
+            </goals>
+            <configuration>
+                <rules>
+                    <bannedDependencies>
+                        <excludes>
+                            <exclude>com.bigacl:authz-test:*:*:compile</exclude>
+                            <exclude>com.bigacl:authz-test:*:*:runtime</exclude>
+                            <exclude>com.bigacl:authz-test:*:*:provided</exclude>
+                        </excludes>
+                    </bannedDependencies>
+                </rules>
+            </configuration>
+        </execution>
+    </executions>
+</plugin>
+```
+
 ## Sample Application
 
 A complete sample application is included in the `authz-sample-app` module.
@@ -468,7 +710,7 @@ docker compose -f authz-sample-app/docker/docker-compose.yml up -d opa
 ./mvnw -pl authz-sample-app spring-boot:run -Dspring-boot.run.profiles=opa
 ```
 
-### Testing
+### Trying It Out
 
 ```bash
 # As alice (admin) - should succeed
@@ -484,6 +726,8 @@ curl -u alice:password -X POST \
   http://localhost:8080/api/documents
 ```
 
+The tests of the sample application use `authz-test` and run without OPA: see [Testing Your Authorization](#testing-your-authorization).
+
 ## Module Structure
 
 ```
@@ -494,6 +738,7 @@ authz-spring-boot-starter/
 ├── authz-pdp-opa                   # Open Policy Agent connector
 ├── authz-pdp-avp                   # Amazon Verified Permissions connector
 ├── authz-pdp-authzen               # OpenID AuthZEN connector
+├── authz-test                      # Testing support: simulated PDP (test scope only)
 └── authz-sample-app                # Sample application
 ```
 
